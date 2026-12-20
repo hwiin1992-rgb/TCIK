@@ -1,4 +1,32 @@
 import * as T from '/three/three.module.js';
+// 서버 시각과 이 기기 시계의 차이를 맞춥니다.
+{
+  const realNow = Date.now.bind(Date);
+  let gap = 0;
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+
+    const sentAt = realNow();
+
+    const response = await fetch('/api/event-status', {
+      cache: 'no-store',
+      signal: controller.signal
+    });
+
+    const status = await response.json();
+    const receivedAt = realNow();
+
+    clearTimeout(timer);
+
+    // 요청과 응답에 걸린 시간의 절반을 보정합니다.
+    gap = status.now - (sentAt + receivedAt) / 2;
+  } catch {}
+
+  // 이후 Date.now()는 서버 시각 기준으로 동작합니다.
+  Date.now = () => Math.round(realNow() + gap);
+}
 const q=new URL(location.href);if(q.searchParams.has('room')){q.searchParams.delete('room');history.replaceState(null,'',q)}const socket=io();const scene=new T.Scene();scene.background=new T.Color(0x101b36);scene.fog=new T.FogExp2(0x151d35,.008);const r=new T.WebGLRenderer({antialias:true});r.setPixelRatio(Math.min(1.75,devicePixelRatio));document.body.append(r.domElement);const cam=new T.PerspectiveCamera(67,1,.08,130);function resize(){r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();scene.add(new T.HemisphereLight(0xabbffe,0x6d4934,1.8));
 function box(x,y,z,w,h,d,c,parent=scene){const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:c}));m.position.set(x,y,z);parent.add(m);return m}function cyl(x,y,z,a,b,h,c,parent=scene){const m=new T.Mesh(new T.CylinderGeometry(a,b,h,24),new T.MeshStandardMaterial({color:c}));m.position.set(x,y,z);parent.add(m);return m}const wood=0x65412f,cream=0xc3a379,trim=0x38291f;
 for(let i=0;i<64;i++)box(-8.86+i*.28,-.1,-2, .274,.19,18,i%3===0?0x704b37:0x805641);box(0,3.45,2,18,.18,10,trim);box(0,1.68,7,18,3.36,.2,cream);for(const x of [-9,9])box(x,1.68,2,.2,3.36,10,cream);
