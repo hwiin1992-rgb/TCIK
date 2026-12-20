@@ -6,6 +6,48 @@ import { registerFishing } from './fishing.js';
 const app = express();
 const http = createServer(app);
 const io = new Server(http);
+// 이벤트 운영 시간입니다. (한국 시간)
+const EVENT_OPEN_AT = Date.parse('2026-12-31T22:00:00+09:00');
+const EVENT_CLOSE_AT = Date.parse('2027-01-01T01:00:00+09:00');
+
+// Render 환경변수 EVENT_WINDOW=on 일 때만 시간 제한을 적용합니다.
+const EVENT_LIMIT_ENABLED = process.env.EVENT_WINDOW === 'on';
+
+function getEventStatus(now = Date.now()) {
+  return {
+    limited: EVENT_LIMIT_ENABLED,
+    open: !EVENT_LIMIT_ENABLED ||
+      (now >= EVENT_OPEN_AT && now < EVENT_CLOSE_AT),
+    now,
+    openAt: EVENT_OPEN_AT,
+    closeAt: EVENT_CLOSE_AT
+  };
+}
+
+// 화면에서 오픈 전·종료 안내를 보여 주기 위한 주소입니다.
+app.get('/api/event-status', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(getEventStatus());
+});
+
+// 이벤트 시간이 아니면 새 접속을 막습니다.
+io.use((socket, next) => {
+  if (getEventStatus().open) {
+    next();
+    return;
+  }
+
+  next(new Error('event-closed'));
+});
+
+// 종료 시각이 되면 접속 중인 사람도 모두 내보냅니다.
+setInterval(() => {
+  if (getEventStatus().open) return;
+
+  for (const connected of io.sockets.sockets.values()) {
+    connected.disconnect(true);
+  }
+}, 1000);
 
 app.use(express.static('public'));
 app.use('/three', express.static('node_modules/three/build'));
@@ -57,14 +99,8 @@ for (const [x, z] of smallTables) {
 const rooms = new Map();
 
 io.on('connection', socket => {
-  const room = String(socket.handshake.auth?.room || '')
-    .replace(/[^a-zA-Z0-9_-]/g, '')
-    .slice(0, 64);
-
-  if (!room) {
-    socket.disconnect(true);
-    return;
-  }
+  // 주소의 room 값과 관계없이 모두 같은 공용 카페에 입장합니다.
+  const room = 'tcik-main';
 
   if (!rooms.has(room)) {
     rooms.set(room, {
