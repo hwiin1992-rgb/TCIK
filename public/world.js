@@ -1,5 +1,5 @@
 import * as T from '/three/three.module.js';
-const q=new URL(location.href);if(!q.searchParams.get('room')){q.searchParams.set('room',Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join(''));history.replaceState(null,'',q)}const socket=io({auth:{room:q.searchParams.get('room')}});const scene=new T.Scene();scene.background=new T.Color(0x101b36);scene.fog=new T.FogExp2(0x151d35,.008);const r=new T.WebGLRenderer({antialias:true});r.setPixelRatio(Math.min(1.75,devicePixelRatio));document.body.append(r.domElement);const cam=new T.PerspectiveCamera(67,1,.08,130);function resize(){r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();scene.add(new T.HemisphereLight(0xabbffe,0x6d4934,1.8));
+const q=new URL(location.href);if(q.searchParams.has('room')){q.searchParams.delete('room');history.replaceState(null,'',q)}const socket=io();const scene=new T.Scene();scene.background=new T.Color(0x101b36);scene.fog=new T.FogExp2(0x151d35,.008);const r=new T.WebGLRenderer({antialias:true});r.setPixelRatio(Math.min(1.75,devicePixelRatio));document.body.append(r.domElement);const cam=new T.PerspectiveCamera(67,1,.08,130);function resize(){r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();scene.add(new T.HemisphereLight(0xabbffe,0x6d4934,1.8));
 function box(x,y,z,w,h,d,c,parent=scene){const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:c}));m.position.set(x,y,z);parent.add(m);return m}function cyl(x,y,z,a,b,h,c,parent=scene){const m=new T.Mesh(new T.CylinderGeometry(a,b,h,24),new T.MeshStandardMaterial({color:c}));m.position.set(x,y,z);parent.add(m);return m}const wood=0x65412f,cream=0xc3a379,trim=0x38291f;
 for(let i=0;i<64;i++)box(-8.86+i*.28,-.1,-2, .274,.19,18,i%3===0?0x704b37:0x805641);box(0,3.45,2,18,.18,10,trim);box(0,1.68,7,18,3.36,.2,cream);for(const x of [-9,9])box(x,1.68,2,.2,3.36,10,cream);
 for(const side of [-1,1]){box(side*5.25,.42,-3,7.5,.84,.2,cream);box(side*5.25,3.1,-3,7.5,.65,.2,cream);for(let i=0;i<11;i++)box(side*(1.5+i*.75),1.8,-3,.055,2,.09,trim);for(const y of [1.05,1.65,2.25])box(side*5.25,y,-3,7.5,.045,.09,trim)}box(0,3.04,-3,3,.73,.2,cream);for(const x of [-1.49,1.49])box(x,1.47,-3,.13,2.95,.22,trim);
@@ -202,7 +202,7 @@ ui.onclick=e=>{const a=e.target.dataset.a;if(!a)return;if(a[0]==='o'&&nearBar()&
   requestCafeSeat();
 }if (a === 'stand') {
   leaveCafeSeat();
-}if(a==='sip'&&sitting>=0&&held>=0){left--;notice=left?'한 모금 마셨어요.':names[held]+'를 다 마셨어요.';if(!left)held=-1}if(a==='preview')preview=Date.now()+10000};document.querySelector('#share').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);notice='친구 링크를 복사했어요.'}catch{prompt('친구에게 보낼 주소',location.href)}};
+}if(a==='sip'&&sitting>=0&&held>=0){left--;notice=left?'한 모금 마셨어요.':names[held]+'를 다 마셨어요.';if(!left)held=-1}if(a==='preview')preview=Date.now()+10000};document.querySelector('#share').onclick=async()=>{const shareUrl=location.origin+'/';try{await navigator.clipboard.writeText(shareUrl);notice='친구 링크를 복사했어요.'}catch{prompt('친구에게 보낼 주소',shareUrl)}};
 addEventListener('keydown',e=>keys.add(e.key.toLowerCase()));addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());const nav=document.querySelector('#nav');nav.innerHTML=[['q','↶'],['w','↑'],['e','↷'],['a','←'],['s','↓'],['d','→']].map(([k,v])=>`<button data-k="${k}">${v}</button>`).join('');for(const b of nav.children){b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.k)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete(b.dataset.k)}const cv=r.domElement;cv.style.touchAction='none';let drag=null;cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]};cv.onpointerup=cv.onpointercancel=()=>drag=null;cv.onpointermove=e=>{if(!drag)return;yaw-=(e.clientX-drag[0])*.005;pitch=T.MathUtils.clamp(pitch-(e.clientY-drag[1])*.004,-1.15,1.15);drag=[e.clientX,e.clientY]};
 function valid(a,b){return Math.abs(a)<8.7&&b>-10.65&&b<6.75&&!(Math.abs(b+3)<.25&&Math.abs(a)>1.22)&&!(Math.abs(a+5.5)<2.65&&Math.abs(b+.2)<.75)&&!tables.some(([u,v])=>Math.hypot(a-u,b-v)<.98)}let clock=new T.Clock(),old='';r.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05),now=Date.now();yaw+=((keys.has('q')?1:0)-(keys.has('e')?1:0))*dt*1.8;if(sitting<0){const f=+keys.has('w')-+keys.has('s'),s=+keys.has('d')-+keys.has('a'),k=dt*3/Math.max(1,Math.hypot(f,s));const xx=x+(-Math.sin(yaw)*f+Math.cos(yaw)*s)*k,zz=z+(-Math.cos(yaw)*f-Math.sin(yaw)*s)*k;if(valid(xx,z))x=xx;if(valid(x,zz))z=zz}cam.position.set(x,sitting<0?1.64:1.16,z);cam.rotation.set(pitch,yaw,0,'YXZ');mine.g.visible=held>=0;if(held>=0)mine.top.material.color.setHex(colors[held]);for (const {g, p} of people.values()) {
   const seated = !!p[3];
@@ -2263,4 +2263,106 @@ fisherman.rotation.y = Math.atan2(7, 2.5);
 
   // 이동과 입질 대기에 맞춰 버튼을 갱신합니다.
   setInterval(refreshFishingPanel, 200);
+}
+// 이벤트 운영 시간 안내 화면입니다.
+{
+  const overlay = document.createElement('div');
+
+  Object.assign(overlay.style, {
+    position: 'fixed',
+    inset: '0',
+    zIndex: '20000',
+    display: 'none',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxSizing: 'border-box',
+    padding: '24px',
+    textAlign: 'center',
+    lineHeight: '1.7',
+    color: '#fff5df',
+    background: 'rgba(12, 18, 34, .94)'
+  });
+
+  const title = document.createElement('h2');
+  const message = document.createElement('p');
+  const countdown = document.createElement('p');
+
+  title.style.margin = '0 0 12px';
+  title.style.fontSize = '26px';
+  message.style.margin = '0';
+  message.style.fontSize = '17px';
+  countdown.style.margin = '18px 0 0';
+  countdown.style.fontSize = '30px';
+  countdown.style.fontWeight = 'bold';
+  countdown.style.fontVariantNumeric = 'tabular-nums';
+
+  overlay.append(title, message, countdown);
+  document.body.append(overlay);
+
+  let status = null;
+  let clockGap = 0;
+
+  const pad = value => String(value).padStart(2, '0');
+
+  function formatRemaining(ms) {
+    const total = Math.max(0, Math.ceil(ms / 1000));
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor((total % 86400) / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+
+    return (days > 0 ? days + '일 ' : '') +
+      pad(hours) + ':' + pad(minutes) + ':' + pad(seconds);
+  }
+
+  function render() {
+    if (!status || !status.limited) {
+      overlay.style.display = 'none';
+      return;
+    }
+
+    // 서버 시간을 기준으로 판단합니다.
+    const now = Date.now() + clockGap;
+
+    if (now >= status.openAt && now < status.closeAt) {
+      // 안내 화면을 보고 있었다면 오픈 시각에 새로고침합니다.
+      if (overlay.style.display !== 'none') location.reload();
+      return;
+    }
+
+    keys.clear();
+    overlay.style.display = 'flex';
+
+    if (now < status.openAt) {
+      title.textContent = '별이 내리는 카페 오픈 준비 중';
+      message.textContent = '12월 31일 밤 10시에 문을 열어요.';
+      countdown.textContent = formatRemaining(status.openAt - now);
+    } else {
+      title.textContent = '이벤트가 끝났어요';
+      message.textContent = '함께해 주셔서 고마워요. 새해 복 많이 받으세요!';
+      countdown.textContent = '';
+    }
+  }
+
+  async function loadStatus() {
+    try {
+      const response = await fetch('/api/event-status', {
+        cache: 'no-store'
+      });
+
+      status = await response.json();
+      clockGap = status.now - Date.now();
+      render();
+    } catch {}
+  }
+
+  socket.on('connect_error', error => {
+    if (error?.message === 'event-closed') loadStatus();
+  });
+
+  socket.on('disconnect', loadStatus);
+
+  setInterval(render, 1000);
+  loadStatus();
 }
