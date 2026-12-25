@@ -2364,7 +2364,7 @@ fisherman.rotation.y = Math.atan2(7, 2.5);
 
     if (now < status.openAt) {
       title.textContent = '별이 내리는 카페 오픈 준비 중';
-      message.textContent = '12월 31일 밤 10시에 문을 열어요.';
+      message.textContent = '12월 31일 밤 9시에 문을 열어요.';
       countdown.textContent = formatRemaining(status.openAt - now);
     } else {
       title.textContent = '이벤트가 끝났어요';
