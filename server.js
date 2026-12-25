@@ -7,7 +7,7 @@ const app = express();
 const http = createServer(app);
 const io = new Server(http);
 // 이벤트 운영 시간입니다. (한국 시간)
-const EVENT_OPEN_AT = Date.parse('2026-12-31T22:00:00+09:00');
+const EVENT_OPEN_AT = Date.parse('2026-12-31T21:00:00+09:00');
 const EVENT_CLOSE_AT = Date.parse('2027-01-01T01:00:00+09:00');
 
 // Render 환경변수 EVENT_WINDOW=on 일 때만 시간 제한을 적용합니다.
