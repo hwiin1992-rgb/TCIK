@@ -2394,3 +2394,340 @@ fisherman.rotation.y = Math.atan2(7, 2.5);
   setInterval(render, 1000);
   loadStatus();
 }
+// TCIK Guestbook Table — 파일 맨 끝에 한 번만 추가
+{
+  const GUESTBOOK_VIEW_LIMIT = 200;
+  const TABLE_X = 8.4;
+  const TABLE_Z = 1.6;
+  const STAND_X = 7.7;
+
+  let entries = [];
+  let sending = false;
+
+  // ---------- 오른쪽 끝의 작은 방명록 테이블 ----------
+  const deskWood = 0x6b472f;
+  const deskTop = 0x8a6244;
+
+  box(TABLE_X, .80, TABLE_Z, .62, .05, 1.0, deskTop);
+
+  for (const dx of [-.25, .25]) {
+    for (const dz of [-.42, .42]) {
+      box(TABLE_X + dx, .39, TABLE_Z + dz, .05, .78, .05, deskWood);
+    }
+  }
+
+  // 펼쳐진 방명록
+  box(8.33, .835, 1.55, .27, .02, .38, 0x5b3426);
+
+  for (const dz of [-.088, .088]) {
+    box(8.33, .855, 1.55 + dz, .24, .02, .165, 0xf1e6cc);
+  }
+
+  box(8.33, .868, 1.55, .24, .004, .006, 0xb9a98a);
+
+  // 볼펜
+  const pen = cyl(8.56, .832, 1.66, .007, .007, .16, 0x1f2a44);
+  pen.rotation.x = Math.PI / 2;
+
+  // 무드등
+  cyl(8.55, .84, 1.25, .05, .06, .03, 0x2b2b2f);
+
+  const moodLamp = new T.Mesh(
+    new T.SphereGeometry(.07, 20, 14),
+    new T.MeshStandardMaterial({
+      color: 0xffe2b0,
+      emissive: 0xffb35c,
+      emissiveIntensity: 1.8
+    })
+  );
+  moodLamp.position.set(8.55, .925, 1.25);
+  scene.add(moodLamp);
+
+  const moodLight = new T.PointLight(0xffb870, 1.8, 3.5);
+  moodLight.position.set(8.3, 1.2, 1.25);
+  scene.add(moodLight);
+
+  // 작은 화분
+  cyl(8.46, .87, 1.95, .065, .05, .09, 0xa5694a);
+
+  for (let i = 0; i < 6; i++) {
+    const angle = i * Math.PI / 3;
+    const leaf = new T.Mesh(
+      new T.SphereGeometry(1, 12, 8),
+      new T.MeshStandardMaterial({
+        color: [0x516443, 0x6d7c49, 0x3e5b3a][i % 3]
+      })
+    );
+
+    leaf.position.set(
+      8.46 + Math.cos(angle) * .04,
+      .94 + (i % 3) * .03,
+      1.95 + Math.sin(angle) * .04
+    );
+    leaf.scale.set(.035, .07, .02);
+    leaf.rotation.z = .6 * Math.cos(angle);
+    leaf.rotation.x = .6 * Math.sin(angle);
+    scene.add(leaf);
+  }
+
+  // 벽에 붙은 "방명록" 팻말
+  const plate = document.createElement('canvas');
+  plate.width = 512;
+  plate.height = 160;
+
+  const plateInk = plate.getContext('2d');
+  plateInk.fillStyle = '#34271e';
+  plateInk.fillRect(0, 0, 512, 160);
+  plateInk.strokeStyle = '#b18a58';
+  plateInk.lineWidth = 5;
+  plateInk.strokeRect(8, 8, 496, 144);
+  plateInk.fillStyle = '#f4e3bd';
+  plateInk.textAlign = 'center';
+  plateInk.textBaseline = 'middle';
+  plateInk.font = 'bold 72px "Malgun Gothic", sans-serif';
+  plateInk.fillText('방명록', 256, 82);
+
+  const plateTexture = new T.CanvasTexture(plate);
+  plateTexture.colorSpace = T.SRGBColorSpace;
+
+  const plateMesh = new T.Mesh(
+    new T.PlaneGeometry(.78, .24),
+    new T.MeshBasicMaterial({ map: plateTexture })
+  );
+  plateMesh.position.set(8.87, 1.55, TABLE_Z);
+  plateMesh.rotation.y = -Math.PI / 2;
+  scene.add(plateMesh);
+
+  // 테이블 안쪽으로 걸어 들어가지 못하게 합니다.
+  const baseValid = valid;
+  valid = (a, b) =>
+    baseValid(a, b) &&
+    !(a > 7.95 && Math.abs(b - TABLE_Z) < .7);
+
+  // ---------- 방명록 창 ----------
+  const writeButton = document.createElement('button');
+  writeButton.textContent = '방명록 쓰기';
+  Object.assign(writeButton.style, {
+    position: 'fixed',
+    right: '12px',
+    bottom: '80px',
+    zIndex: 12000,
+    minHeight: '44px',
+    display: 'none'
+  });
+  document.body.append(writeButton);
+
+  const panel = document.createElement('form');
+  Object.assign(panel.style, {
+    position: 'fixed',
+    top: '56px',
+    right: '12px',
+    zIndex: 12000,
+    display: 'none',
+    flexDirection: 'column',
+    gap: '8px',
+    width: '320px',
+    maxWidth: 'calc(100vw - 24px)',
+    maxHeight: '70vh',
+    boxSizing: 'border-box',
+    padding: '12px',
+    border: '1px solid #a88e60',
+    borderRadius: '12px',
+    color: '#fff1d2',
+    background: 'rgba(30, 40, 36, .95)'
+  });
+
+  const title = document.createElement('div');
+  title.textContent = '방명록';
+  title.style.fontWeight = 'bold';
+
+  const list = document.createElement('div');
+  Object.assign(list.style, {
+    minHeight: '120px',
+    maxHeight: '40vh',
+    overflowY: 'auto',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px'
+  });
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.maxLength = 100;
+  input.placeholder = '남기고 싶은 말 (100자까지)';
+  input.autocomplete = 'off';
+  Object.assign(input.style, {
+    minHeight: '40px',
+    boxSizing: 'border-box',
+    fontSize: '16px'
+  });
+
+  const status = document.createElement('div');
+  Object.assign(status.style, {
+    fontSize: '13px',
+    color: '#d8dfc1',
+    minHeight: '1.2em'
+  });
+
+  const row = document.createElement('div');
+  Object.assign(row.style, { display: 'flex', gap: '8px' });
+
+  const sendButton = document.createElement('button');
+  sendButton.type = 'submit';
+  sendButton.textContent = '남기기';
+  sendButton.style.minHeight = '40px';
+
+  const closeButton = document.createElement('button');
+  closeButton.type = 'button';
+  closeButton.textContent = '닫기';
+  closeButton.style.minHeight = '40px';
+
+  row.append(sendButton, closeButton);
+  panel.append(title, list, input, status, row);
+  document.body.append(panel);
+
+  // 글을 쓰는 동안 이동 키가 눌린 것으로 처리되지 않게 합니다.
+  panel.addEventListener('keydown', event => event.stopPropagation());
+  panel.addEventListener('keyup', event => event.stopPropagation());
+
+  function openPanel() {
+    panel.style.display = 'flex';
+    writeButton.style.display = 'none';
+    keys.clear();
+    list.scrollTop = list.scrollHeight;
+    input.focus();
+  }
+
+  function closePanel() {
+    panel.style.display = 'none';
+    keys.clear();
+  }
+
+  writeButton.onclick = openPanel;
+  closeButton.onclick = closePanel;
+
+  // 테이블 앞에 있을 때만 버튼을 보여 주고, 멀어지면 창을 닫습니다.
+  setInterval(() => {
+    const near =
+      sitting < 0 &&
+      Math.hypot(x - STAND_X, z - TABLE_Z) < 1.2;
+
+    const panelOpen = panel.style.display !== 'none';
+
+    writeButton.style.display = near && !panelOpen ? 'block' : 'none';
+
+    if (!near && panelOpen) closePanel();
+  }, 100);
+
+  function formatTime(at) {
+    return new Date(at).toLocaleString('ko-KR', {
+      month: 'numeric',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+
+  function makeEntry(entry) {
+    const item = document.createElement('div');
+    Object.assign(item.style, {
+      padding: '8px 10px',
+      borderRadius: '8px',
+      background: 'rgba(255, 241, 210, .10)'
+    });
+
+    const time = document.createElement('div');
+    time.textContent = formatTime(entry.at);
+    Object.assign(time.style, {
+      fontSize: '12px',
+      color: '#b9c3a6'
+    });
+
+    // 글은 항상 일반 텍스트로만 넣습니다.
+    const text = document.createElement('div');
+    text.textContent = entry.text;
+    Object.assign(text.style, {
+      marginTop: '2px',
+      lineHeight: '1.5',
+      overflowWrap: 'anywhere'
+    });
+
+    item.append(time, text);
+    return item;
+  }
+
+  function renderAll() {
+    list.replaceChildren();
+
+    if (!entries.length) {
+      const empty = document.createElement('div');
+      empty.textContent = '아직 남겨진 글이 없어요.';
+      empty.style.color = '#b9c3a6';
+      list.append(empty);
+      return;
+    }
+
+    for (const entry of entries) {
+      list.append(makeEntry(entry));
+    }
+
+    list.scrollTop = list.scrollHeight;
+  }
+
+  socket.on('guestbook:init', data => {
+    entries = Array.isArray(data)
+      ? data.slice(-GUESTBOOK_VIEW_LIMIT)
+      : [];
+    renderAll();
+  });
+
+  socket.on('guestbook:new', entry => {
+    if (!entry || typeof entry.text !== 'string') return;
+
+    entries.push(entry);
+
+    if (entries.length > GUESTBOOK_VIEW_LIMIT) {
+      entries.shift();
+    }
+
+    renderAll();
+  });
+
+  panel.onsubmit = event => {
+    event.preventDefault();
+
+    const text = input.value.trim();
+
+    if (!text || sending) return;
+
+    if (!socket.connected) {
+      status.textContent = '서버에 연결된 뒤 다시 시도해 주세요.';
+      return;
+    }
+
+    sending = true;
+    sendButton.disabled = true;
+
+    socket.timeout(5000).emit(
+      'guestbook:post',
+      { text },
+      (error, result) => {
+        sending = false;
+        sendButton.disabled = false;
+
+        if (error) {
+          status.textContent = '응답을 받지 못했어요. 다시 시도해 주세요.';
+          return;
+        }
+
+        if (!result?.ok) {
+          status.textContent = result?.reason || '글을 남기지 못했어요.';
+          return;
+        }
+
+        input.value = '';
+        status.textContent = '글을 남겼어요.';
+      }
+    );
+  };
+}
