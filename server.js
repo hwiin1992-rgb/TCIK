@@ -97,6 +97,8 @@ for (const [x, z] of smallTables) {
 
 // 방마다 의자 점유 상태와 플레이어 위치를 따로 관리합니다.
 const rooms = new Map();
+const guestbook = [];
+const GUESTBOOK_LIMIT = 200;
 
 io.on('connection', socket => {
   // 주소의 room 값과 관계없이 모두 같은 공용 카페에 입장합니다.
@@ -164,6 +166,57 @@ io.on('connection', socket => {
   socket.emit('seats:init', {
     chairs,
     occupied: occupancy()
+  });
+
+  // 새로 접속한 사람에게 방명록을 보냅니다.
+  socket.emit('guestbook:init', guestbook);
+
+  let lastGuestbookAt = 0;
+
+  socket.on('guestbook:post', (data, reply) => {
+    const answer = typeof reply === 'function'
+      ? reply
+      : () => {};
+
+    const now = Date.now();
+
+    if (now - lastGuestbookAt < 10000) {
+      answer({ ok: false, reason: '잠시 후에 다시 남겨 주세요.' });
+      return;
+    }
+
+    const text = String(data?.text ?? '')
+      .replace(/[\u0000-\u001f\u007f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 100);
+
+    if (!text) {
+      answer({ ok: false, reason: '내용을 적어 주세요.' });
+      return;
+    }
+
+    if (/(https?:\/\/|www\.)/i.test(text)) {
+      answer({ ok: false, reason: '링크 주소는 남길 수 없어요.' });
+      return;
+    }
+
+    const entry = {
+      id: now + '-' + socket.id.slice(0, 4),
+      text,
+      at: now
+    };
+
+    guestbook.push(entry);
+
+    if (guestbook.length > GUESTBOOK_LIMIT) {
+      guestbook.shift();
+    }
+
+    lastGuestbookAt = now;
+
+    io.to(room).emit('guestbook:new', entry);
+    answer({ ok: true });
   });
 
   // 착석 요청은 서버에서 순서대로 확인합니다.
