@@ -2586,6 +2586,68 @@ fisherman.rotation.y = Math.atan2(7, 2.5);
   panel.append(title, list, input, status, row);
   document.body.append(panel);
 
+  // 책 느낌의 모양입니다.
+  const bookInk = '#3b2a20';
+  const bookLeather = '#5b3426';
+
+  Object.assign(panel.style, {
+    padding: '14px 16px 14px 18px',
+    border: '3px solid ' + bookLeather,
+    borderLeft: '16px solid #3f2418',
+    borderRadius: '6px 14px 14px 6px',
+    color: bookInk,
+    background: 'linear-gradient(90deg, #e6d6b3 0%, #f3e7cd 8%, #f8eed8 100%)',
+    boxShadow: '0 10px 30px rgba(0, 0, 0, .45), inset 6px 0 10px rgba(90, 60, 30, .18)',
+    fontFamily: 'Georgia, "Nanum Myeongjo", Batang, "Malgun Gothic", serif'
+  });
+
+  title.textContent = '— 방명록 —';
+  Object.assign(title.style, {
+    textAlign: 'center',
+    fontSize: '20px',
+    letterSpacing: '4px',
+    paddingBottom: '6px',
+    borderBottom: '1px dotted ' + bookLeather
+  });
+
+  Object.assign(list.style, {
+    padding: '0 4px',
+    backgroundImage:
+      'repeating-linear-gradient(transparent 0, transparent 27px, rgba(120, 90, 60, .18) 27px, rgba(120, 90, 60, .18) 28px)'
+  });
+
+  Object.assign(input.style, {
+    padding: '6px 4px',
+    border: 'none',
+    borderBottom: '2px solid ' + bookLeather,
+    borderRadius: '0',
+    background: 'rgba(255, 250, 240, .8)',
+    color: bookInk,
+    fontFamily: 'inherit'
+  });
+
+  status.style.color = '#8a4b2e';
+
+  Object.assign(sendButton.style, {
+    padding: '0 16px',
+    border: 'none',
+    borderRadius: '6px',
+    background: bookLeather,
+    color: '#f3e7cd',
+    fontFamily: 'inherit',
+    cursor: 'pointer'
+  });
+
+  Object.assign(closeButton.style, {
+    padding: '0 16px',
+    border: '1px solid ' + bookLeather,
+    borderRadius: '6px',
+    background: 'transparent',
+    color: bookLeather,
+    fontFamily: 'inherit',
+    cursor: 'pointer'
+  });
+
   // 글을 쓰는 동안 이동 키가 눌린 것으로 처리되지 않게 합니다.
   panel.addEventListener('keydown', event => event.stopPropagation());
   panel.addEventListener('keyup', event => event.stopPropagation());
@@ -2629,18 +2691,19 @@ fisherman.rotation.y = Math.atan2(7, 2.5);
   }
 
   function makeEntry(entry) {
+  function makeEntry(entry) {
     const item = document.createElement('div');
     Object.assign(item.style, {
-      padding: '8px 10px',
-      borderRadius: '8px',
-      background: 'rgba(255, 241, 210, .10)'
+      padding: '6px 2px',
+      borderBottom: '1px dashed rgba(91, 52, 38, .35)'
     });
 
     const time = document.createElement('div');
     time.textContent = formatTime(entry.at);
     Object.assign(time.style, {
       fontSize: '12px',
-      color: '#b9c3a6'
+      fontStyle: 'italic',
+      color: '#8a7358'
     });
 
     // 글은 항상 일반 텍스트로만 넣습니다.
@@ -2648,7 +2711,9 @@ fisherman.rotation.y = Math.atan2(7, 2.5);
     text.textContent = entry.text;
     Object.assign(text.style, {
       marginTop: '2px',
-      lineHeight: '1.5',
+      fontSize: '16px',
+      lineHeight: '1.6',
+      color: '#3b2a20',
       overflowWrap: 'anywhere'
     });
 
@@ -2662,7 +2727,7 @@ fisherman.rotation.y = Math.atan2(7, 2.5);
     if (!entries.length) {
       const empty = document.createElement('div');
       empty.textContent = '아직 남겨진 글이 없어요.';
-      empty.style.color = '#b9c3a6';
+            empty.style.color = '#8a7358';
       list.append(empty);
       return;
     }
