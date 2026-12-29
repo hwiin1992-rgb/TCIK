@@ -2690,7 +2690,7 @@ fisherman.rotation.y = Math.atan2(7, 2.5);
     });
   }
 
-  function makeEntry(entry) {
+
   function makeEntry(entry) {
     const item = document.createElement('div');
     Object.assign(item.style, {
