@@ -100,6 +100,85 @@ const rooms = new Map();
 const guestbook = [];
 const GUESTBOOK_LIMIT = 200;
 
+// 이벤트 동안의 모든 글을 따로 모아 두고, 서버 로그에도 남깁니다.
+const guestbookArchive = [];
+const GUESTBOOK_ADMIN_KEY = process.env.GUESTBOOK_ADMIN_KEY;
+
+function archiveGuestbookEntry(entry) {
+  const logTime = new Date(entry.at).toLocaleString('ko-KR', {
+    timeZone: 'Asia/Seoul'
+  });
+  console.log(`[guestbook] ${logTime} | ${entry.text}`);
+
+  guestbookArchive.push(entry);
+
+  if (guestbookArchive.length > 5000) {
+    guestbookArchive.shift();
+  }
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[char]);
+}
+
+// 비밀 키를 아는 사람만 볼 수 있는 기록용 페이지입니다.
+app.get('/guestbook-admin', (req, res) => {
+  if (!GUESTBOOK_ADMIN_KEY || req.query.key !== GUESTBOOK_ADMIN_KEY) {
+    res.status(404).send('Not found');
+    return;
+  }
+
+  const stamp = new Date().toLocaleString('ko-KR', {
+    timeZone: 'Asia/Seoul'
+  });
+
+  const rows = guestbookArchive.map(entry => {
+    const time = new Date(entry.at).toLocaleString('ko-KR', {
+      timeZone: 'Asia/Seoul',
+      month: 'numeric',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    });
+
+    return `<div class="entry"><div class="time">${time}</div><div class="text">${escapeHtml(entry.text)}</div></div>`;
+  }).join('');
+
+  res.set('Cache-Control', 'no-store');
+  res.send(`<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>별이 내리는 카페 방명록 기록</title>
+<style>
+  body { margin: 0; padding: 24px 12px; background: #f3e7cd; color: #3b2a20;
+         font-family: Georgia, "Nanum Myeongjo", Batang, "Malgun Gothic", serif; }
+  main { max-width: 640px; margin: 0 auto; }
+  h1 { text-align: center; font-size: 24px; letter-spacing: 4px; }
+  .meta { text-align: center; font-size: 13px; color: #8a7358; margin-bottom: 20px; }
+  .entry { padding: 10px 4px; border-bottom: 1px dashed rgba(91, 52, 38, .4); }
+  .time { font-size: 12px; font-style: italic; color: #8a7358; }
+  .text { margin-top: 2px; font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>— 방명록 —</h1>
+  <div class="meta">총 ${guestbookArchive.length}개 · 기록 시각 ${stamp}</div>
+  ${rows || '<div class="entry">아직 남겨진 글이 없어요.</div>'}
+</main>
+</body>
+</html>`);
+});
+
 io.on('connection', socket => {
   // 주소의 room 값과 관계없이 모두 같은 공용 카페에 입장합니다.
   const room = 'tcik-main';
@@ -208,6 +287,7 @@ io.on('connection', socket => {
     };
 
     guestbook.push(entry);
+    archiveGuestbookEntry(entry);
 
     if (guestbook.length > GUESTBOOK_LIMIT) {
       guestbook.shift();
