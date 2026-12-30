@@ -2648,15 +2648,141 @@ fisherman.rotation.y = Math.atan2(7, 2.5);
     cursor: 'pointer'
   });
 
+  // 화면 가운데에 뜨는 책 팝업과 페이지 넘김입니다.
+  Object.assign(panel.style, {
+    top: '50%',
+    left: '50%',
+    right: 'auto',
+    transform: 'translate(-50%, -50%)',
+    maxHeight: 'none'
+  });
+
+  Object.assign(list.style, {
+    minHeight: '0',
+    maxHeight: 'none',
+    overflow: 'hidden',
+    justifyContent: 'flex-start',
+    backgroundImage: 'none'
+  });
+
+  let pages = [];
+  let pageIndex = 0;
+  let needsRebuild = true;
+
+  const pageNav = document.createElement('div');
+  Object.assign(pageNav.style, {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '8px'
+  });
+
+  const prevButton = document.createElement('button');
+  prevButton.type = 'button';
+  prevButton.textContent = '◀ 이전';
+
+  const nextButton = document.createElement('button');
+  nextButton.type = 'button';
+  nextButton.textContent = '다음 ▶';
+
+  const pageLabel = document.createElement('div');
+  Object.assign(pageLabel.style, {
+    fontSize: '13px',
+    color: '#8a7358'
+  });
+
+  for (const button of [prevButton, nextButton]) {
+    Object.assign(button.style, {
+      minHeight: '36px',
+      padding: '0 12px',
+      border: '1px solid ' + bookLeather,
+      borderRadius: '6px',
+      background: 'transparent',
+      color: bookLeather,
+      fontFamily: 'inherit',
+      cursor: 'pointer'
+    });
+  }
+
+  pageNav.append(prevButton, pageLabel, nextButton);
+  panel.insertBefore(pageNav, input);
+
+  // 입력칸과 버튼을 한 줄로 합쳐 높이를 줄입니다.
+  const inputRow = document.createElement('div');
+  Object.assign(inputRow.style, {
+    display: 'flex',
+    gap: '8px',
+    alignItems: 'stretch'
+  });
+
+  Object.assign(input.style, {
+    flex: '1',
+    minWidth: '0'
+  });
+
+  inputRow.append(input, sendButton, closeButton);
+  panel.insertBefore(inputRow, status);
+  row.remove();
+
+  prevButton.onclick = () => {
+    pageIndex--;
+    showPage();
+  };
+
+  nextButton.onclick = () => {
+    pageIndex++;
+    showPage();
+  };
+
+  // 화면 높이에 맞춰 팝업 모양과 목록 칸 높이를 정합니다.
+  function applyPageHeight() {
+    const compact = innerHeight < 520;
+
+    title.style.display = compact ? 'none' : 'block';
+    panel.style.padding = compact
+      ? '8px 12px 8px 14px'
+      : '14px 16px 14px 18px';
+    panel.style.gap = compact ? '4px' : '8px';
+    panel.style.width = compact
+      ? 'min(520px, calc(100vw - 24px))'
+      : 'min(360px, calc(100vw - 24px))';
+    status.style.minHeight = compact ? '0' : '1.2em';
+
+    // 화면보다 커지는 경우를 막는 안전장치입니다.
+    panel.style.maxHeight = 'calc(100vh - 12px)';
+    panel.style.maxHeight = 'calc(100dvh - 12px)';
+    panel.style.overflowY = 'auto';
+
+    // 창이 열려 있으면 실제 크기를 재고, 닫혀 있으면 어림값을 씁니다.
+    const measured = panel.style.display !== 'none'
+      ? panel.offsetHeight - list.offsetHeight
+      : 0;
+    const chrome = measured || (compact ? 120 : 200);
+    const room = innerHeight - chrome - 16;
+
+    list.style.height = Math.max(80, Math.min(380, room)) + 'px';
+  }
+
+  applyPageHeight();
+
+  addEventListener('resize', () => {
+    // 휴대폰 키보드가 올라올 때 페이지가 바뀌지 않게 합니다.
+    if (document.activeElement === input) return;
+
+    applyPageHeight();
+    renderAll(false);
+  });
+
   // 글을 쓰는 동안 이동 키가 눌린 것으로 처리되지 않게 합니다.
   panel.addEventListener('keydown', event => event.stopPropagation());
   panel.addEventListener('keyup', event => event.stopPropagation());
 
-  function openPanel() {
+    function openPanel() {
     panel.style.display = 'flex';
     writeButton.style.display = 'none';
     keys.clear();
-    list.scrollTop = list.scrollHeight;
+    applyPageHeight();
+    renderAll(true);
     input.focus();
   }
 
@@ -2721,24 +2847,76 @@ fisherman.rotation.y = Math.atan2(7, 2.5);
     return item;
   }
 
-  function renderAll() {
+  // 칸이 가득 찰 때까지 글을 채우고, 넘치면 다음 페이지로 나눕니다.
+  function buildPages() {
+    pages = [];
+    let current = [];
+
     list.replaceChildren();
 
-    if (!entries.length) {
+    for (const entry of entries) {
+      const item = makeEntry(entry);
+      list.append(item);
+
+      if (list.scrollHeight > list.clientHeight + 1 && current.length) {
+        pages.push(current);
+        current = [];
+        list.replaceChildren(item);
+      }
+
+      current.push(entry);
+    }
+
+    if (current.length) pages.push(current);
+  }
+
+  function showPage() {
+    list.replaceChildren();
+
+    if (!pages.length) {
       const empty = document.createElement('div');
       empty.textContent = '아직 남겨진 글이 없어요.';
-            empty.style.color = '#8a7358';
+      empty.style.color = '#8a7358';
       list.append(empty);
+
+      pageLabel.textContent = '0 / 0';
+      prevButton.disabled = true;
+      nextButton.disabled = true;
       return;
     }
 
-    for (const entry of entries) {
+    pageIndex = Math.max(0, Math.min(pageIndex, pages.length - 1));
+
+    for (const entry of pages[pageIndex]) {
       list.append(makeEntry(entry));
     }
 
-    list.scrollTop = list.scrollHeight;
+    pageLabel.textContent = (pageIndex + 1) + ' / ' + pages.length;
+    prevButton.disabled = pageIndex === 0;
+    nextButton.disabled = pageIndex === pages.length - 1;
   }
 
+  function renderAll(stickToNewest = true) {
+    // 창이 닫혀 있으면 크기를 잴 수 없으니 열 때 다시 만듭니다.
+    if (panel.style.display === 'none') {
+      needsRebuild = true;
+      return;
+    }
+
+    const keepEntry = pages[pageIndex]?.[0];
+
+    buildPages();
+
+    if (stickToNewest || !keepEntry) {
+      pageIndex = pages.length - 1;
+    } else {
+      const found = pages.findIndex(page => page.includes(keepEntry));
+      pageIndex = found >= 0 ? found : pages.length - 1;
+    }
+
+    needsRebuild = false;
+    showPage();
+  }
   socket.on('guestbook:init', data => {
     entries = Array.isArray(data)
       ? data.slice(-GUESTBOOK_VIEW_LIMIT)
@@ -2746,8 +2924,11 @@ fisherman.rotation.y = Math.atan2(7, 2.5);
     renderAll();
   });
 
-  socket.on('guestbook:new', entry => {
+    socket.on('guestbook:new', entry => {
     if (!entry || typeof entry.text !== 'string') return;
+
+    // 가장 최근 페이지를 보고 있을 때만 새 글을 따라갑니다.
+    const onNewestPage = !pages.length || pageIndex >= pages.length - 1;
 
     entries.push(entry);
 
@@ -2755,7 +2936,7 @@ fisherman.rotation.y = Math.atan2(7, 2.5);
       entries.shift();
     }
 
-    renderAll();
+    renderAll(onNewestPage);
   });
 
   panel.onsubmit = event => {
@@ -2792,6 +2973,7 @@ fisherman.rotation.y = Math.atan2(7, 2.5);
 
         input.value = '';
         status.textContent = '글을 남겼어요.';
+        renderAll(true);
       }
     );
   };
