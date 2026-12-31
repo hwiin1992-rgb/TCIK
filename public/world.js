@@ -534,9 +534,9 @@ const compactFireworks = matchMedia(
   '(any-pointer: coarse), (max-width: 900px)'
 ).matches;
 
-const fireworkCount = compactFireworks ? 90 : 150;
-const trailCount = compactFireworks ? 4 : 6;
-const maxShells = compactFireworks ? 6 : 10;
+const fireworkCount = compactFireworks ? 130 : 260;
+const trailCount = compactFireworks ? 5 : 8;
+const maxShells = compactFireworks ? 9 : 16;
 
 // 사각형 점 대신 부드러운 빛으로 보이게 합니다.
 const sparkCanvas = document.createElement('canvas');
@@ -579,7 +579,7 @@ function launch(now, fixedX = null) {
   const oy = 14 + Math.random() * 5;
   const oz = -40 - Math.random() * 6;
 
-  const life = type === 0 ? 4.8 : 3.7;
+  const life = type === 0 ? 5.4 : 4.3;
   const drag = type === 0 ? .46 : .68;
   const gravity = type === 0 ? .82 : .68;
 
@@ -593,7 +593,7 @@ function launch(now, fixedX = null) {
 
   const rgb = new Float32Array(positions.length);
 
-  const pastelHues = [.94, .76, .55, .10, .43];
+  const pastelHues = [.98, .08, .15, .33, .52, .62, .76, .90];
   const hue = pastelHues[serial % pastelHues.length];
 
   for (let i = 0; i < fireworkCount; i++) {
@@ -632,7 +632,7 @@ function launch(now, fixedX = null) {
       // 겹꽃은 안쪽과 바깥쪽의 크기·색을 다르게 만듭니다.
       const inner = type === 1 && i % 3 === 0;
       const speed = (
-        inner ? 2.5 : type === 0 ? 4.5 : 5.4
+        inner ? 3 : type === 0 ? 5.2 : 6.2
       ) * (.88 + Math.random() * .24);
 
       vx = Math.cos(angle) * radius * speed;
@@ -643,8 +643,8 @@ function launch(now, fixedX = null) {
         type === 0
           ? .105 + Math.random() * .035
           : (hue + (inner ? .18 : 0)) % 1,
-        type === 0 ? .8 : .62,
-        type === 0 ? .65 : .74
+        type === 0 ? .9 : .88,
+        type === 0 ? .62 : .66
       );
     }
 
@@ -674,7 +674,7 @@ function launch(now, fixedX = null) {
 
   const material = new T.PointsMaterial({
     map: sparkTexture,
-    size: type === 0 ? .24 : .30,
+    size: type === 0 ? .34 : .44,
     transparent: true,
     opacity: 1,
     vertexColors: true,
@@ -764,17 +764,17 @@ function galaxyFrame() {
 
       if (finale) {
         launch(now, [-12, 12, 0][index % 3]);
-        next = now + (compactFireworks ? 650 : 430);
+        next = now + (compactFireworks ? 450 : 300);
       } else {
         launch(now);
 
         // 序盤は時々左右の花火を重ねます。
-        if (elapsed < 15000 && index % 4 === 1) {
+        if (elapsed < 15000 && index % 2 === 1) {
           launch(now, oxForPair());
         }
 
         next = now + (
-          elapsed < 20000 ? 850 : 1400
+          elapsed < 20000 ? 600 : 950
         ) + Math.random() * 350;
       }
     }
@@ -2977,4 +2977,24 @@ fisherman.rotation.y = Math.atan2(7, 2.5);
       }
     );
   };
+}
+
+// 테스트용: 주소 끝에 ?preview 를 붙였을 때만 미리보기 버튼이 나타납니다.
+if (new URLSearchParams(location.search).has('preview')) {
+  const fireworkPreviewButton = document.createElement('button');
+  fireworkPreviewButton.textContent = '불꽃놀이 미리보기';
+
+  Object.assign(fireworkPreviewButton.style, {
+    position: 'fixed',
+    left: '12px',
+    top: '12px',
+    zIndex: '12000',
+    minHeight: '40px'
+  });
+
+  fireworkPreviewButton.onclick = () => {
+    preview = Date.now() + 10000;
+  };
+
+  document.body.append(fireworkPreviewButton);
 }
